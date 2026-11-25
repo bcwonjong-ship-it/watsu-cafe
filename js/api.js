@@ -174,6 +174,16 @@ const FacilityConfig = {
   },
   waitlistFacilities: ['모임방', '노래방', '탁구장', '닌텐도', '철권게임'],
 
+  // ★ 수정요청 #4: 붙어 있어서 동시에 쓸 수 없는 방 — 한쪽이 사용 중이면 다른 쪽은 예약·이용 불가
+  exclusiveRooms: { '모임방': [['노랑방', '초록방']] },
+  getExclusivePartner(facility, detail) {
+    for (const [a, b] of (this.exclusiveRooms[facility] || [])) {
+      if (detail === a) return b;
+      if (detail === b) return a;
+    }
+    return null;
+  },
+
   // ★ v12e: 요일별 동적 시간제한 반환 (토요일 노래방 20분)
   getTimeLimit(facility) {
     const config = this.facilities[facility];
@@ -765,13 +775,23 @@ const Service = {
     // 아직 같은 방을 다른 사람이 이용 중이면 승격하지 않음
     const stillUsed = await API.list('facility_reservations', { date: `eq.${today}`, facility: `eq.${facility}`, detail: `eq.${det}`, exit_time: 'eq.' });
     if (stillUsed.length > 0) return null;
-    const waits = (await API.list('waitlist', { date: `eq.${today}`, facility: `eq.${facility}`, detail: `eq.${det}`, status: 'in.(waiting,called)' }))
-      .sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
+    let waits = (await API.list('waitlist', { date: `eq.${today}`, facility: `eq.${facility}`, detail: `eq.${det}`, status: 'in.(waiting,called)' }));
+    // ★ 수정요청 #4: 짝 방(노랑방↔초록방)이 사용 중이면 이 방도 시작 불가.
+    //   둘 다 비어 있으면 두 방의 대기자 중 먼저 대기한 사람부터 이용시작.
+    const partnerRoom = FacilityConfig.getExclusivePartner(facility, det);
+    if (partnerRoom) {
+      const partnerUsed = await API.list('facility_reservations', { date: `eq.${today}`, facility: `eq.${facility}`, detail: `eq.${partnerRoom}`, exit_time: 'eq.' });
+      if (partnerUsed.length > 0) return null;
+      const partnerWaits = await API.list('waitlist', { date: `eq.${today}`, facility: `eq.${facility}`, detail: `eq.${partnerRoom}`, status: 'in.(waiting,called)' });
+      waits = waits.concat(partnerWaits);
+    }
+    waits.sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
     for (const w of waits) {
-      const res = await this.reserveFacility(w.phone, w.name, facility, det === '-' ? '' : det, '', { fromWaitlist: true });
+      const wDetail = w.detail || '-';
+      const res = await this.reserveFacility(w.phone, w.name, facility, wDetail === '-' ? '' : wDetail, '', { fromWaitlist: true });
       if (res.status === 'success') {
         await API.update('waitlist', w.id, { status: 'completed' });
-        return { name: w.name, facility, detail: det };
+        return { name: w.name, facility, detail: wDetail };
       }
       // 이용시작 불가(예: 이미 다른 모임방 이용 중) → 다음 대기자로
     }
@@ -849,6 +869,20 @@ const Service = {
       const dup = myActive.find(r => r.facility === facility && r.detail === (detail || '-'));
       if (dup) {
         return { status: 'error', message: `이미 ${facility} ${detail || ''}을(를) 이용 중입니다.` };
+      }
+    }
+
+    // ★ 수정요청 #4: 붙어 있는 방(노랑방↔초록방)은 짝 방이 사용 중이면 예약 불가 (관리자 포함)
+    const partnerRoom = FacilityConfig.getExclusivePartner(facility, detail);
+    if (partnerRoom) {
+      const partnerUse = await API.list('facility_reservations', {
+        date: `eq.${today}`, facility: `eq.${facility}`, detail: `eq.${partnerRoom}`, exit_time: 'eq.'
+      }, true);
+      let partnerBusy = false;
+      for (const pr of partnerUse) { if (!(await this._autoCloseExpiredTimeslot(pr))) { partnerBusy = true; break; } }
+      if (partnerBusy) {
+        return { status: 'error', message: `${partnerRoom}이(가) 사용 중이라 ${detail}은(는) 함께 사용할 수 없습니다.
+(${partnerRoom}과 ${detail}은 동시에 사용할 수 없어요)` };
       }
     }
 
@@ -1043,6 +1077,18 @@ const Service = {
         };
       });
 
+      // ★ 수정요청 #4: 짝 방이 사용 중이라 이 방을 못 쓰는 경우 표시 (blockedBy / blockedRemain)
+      subs.forEach(sb => {
+        const partnerName = FacilityConfig.getExclusivePartner(facName, sb.name);
+        const ps = partnerName && subs.find(x => x.name === partnerName);
+        if (ps && ps.reserve && !sb.reserve) {
+          sb.blockedBy = partnerName;
+          sb.blockedRemain = ps.remain;
+          sb.nextEstimate = ps.remain + sb.waits.length * baseTime;
+          sb.waits.forEach((w, i) => { w.estMin = ps.remain + i * baseTime; });
+        }
+      });
+
       const extraWaits = facWaits.filter(w => !used.has(w.id)).map((w, i) => ({
         ...w, position: i + 1, estMin: 0,
         waitedMin: w.created_at ? Math.max(0, Math.floor((nowMs - w.created_at) / 60000)) : 0
@@ -1083,6 +1129,18 @@ const Service = {
     }, true);
     const aheadWaits = waits.filter(w => detail ? w.detail === detail : true);
     const aheadCount = aheadWaits.length;
+
+    // ★ 수정요청 #4: 내 방은 비어 있어도 짝 방(노랑방↔초록방)이 사용 중이면 그 남은시간부터 기다려야 함
+    const partnerRoom = FacilityConfig.getExclusivePartner(facility, detail);
+    if (partnerRoom && activeForSlot.length === 0) {
+      const partnerActive = reserves.filter(r => r.detail === partnerRoom);
+      const pRemains = partnerActive.map(r => {
+        const tLimit = parseInt(r.time_limit, 10) || 0;
+        if (tLimit <= 0) return 0;
+        return Math.max(tLimit - Util.getElapsedMinutes(r.entry_time), 0);
+      });
+      if (pRemains.length > 0) minRemain = Math.max(...pRemains);
+    }
 
     // 4) 예상 대기시간 = 현재 이용자 남은시간 + (앞 대기자 수 × 시설별 기본 이용시간)
     const baseTime = FacilityConfig.getTimeLimit(facility);

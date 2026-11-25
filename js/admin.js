@@ -1032,16 +1032,20 @@ async function loadFacilityStatus() {
 
       const roomsHtml = fb.subs.map(sb => {
         const used = !!sb.reserve;
+        // ★ 수정요청 #4: 짝 방(노랑방↔초록방)이 사용 중이라 못 쓰는 방
+        const blocked = !used && !!sb.blockedBy;
         const usersHtml = used
           ? sb.reserves.map(r => userRow(r, facName)).join('')
-          : '<div class="room-empty">비어있음 · 바로 이용 가능</div>';
+          : (blocked
+            ? `<div class="room-blocked">${escapeHtml(sb.blockedBy)} 이용 중 · 함께 사용 불가${sb.blockedRemain > 0 ? ` (약 ${sb.blockedRemain}분 후)` : ''}</div>`
+            : '<div class="room-empty">비어있음 · 바로 이용 가능</div>');
         const waitsHtml = sb.waits.length > 0
           ? sb.waits.map(waitRow).join('')
           : '<div class="room-wait-none">대기자 없음</div>';
-        return `<div class="room-cell ${used ? 'used' : 'free'} ${fastestName === sb.name ? 'fastest' : ''}">
+        return `<div class="room-cell ${used ? 'used' : (blocked ? 'blocked' : 'free')} ${fastestName === sb.name ? 'fastest' : ''}">
           <div class="room-cell-head">
             <span class="room-cell-name">${escapeHtml(sb.name)}</span>
-            <span class="room-cell-state">${used ? '이용중' : '비어있음'}</span>
+            <span class="room-cell-state">${used ? '이용중' : (blocked ? '사용 불가' : '비어있음')}</span>
           </div>
           ${fastestName === sb.name ? '<div class="room-fastest-tag">⚡ 가장 빨리 이용 가능</div>' : ''}
           ${usersHtml}
