@@ -118,11 +118,17 @@ const Util = {
     const y = parseInt(year, 10);
     return [`${y}-01-01`, `${y + 1}-01-01`];
   },
+  // ★ 수정요청 #5: 화면 표시용 나이 — 연령대(getAgeGroup) 분류와 같은 기준(올해 - 출생년도 + 1)
+  getAge(birth) {
+    if (!birth) return null;
+    const birthYear = new Date(birth).getFullYear();
+    if (isNaN(birthYear)) return null;
+    return new Date().getFullYear() - birthYear + 1;
+  },
   getAgeGroup(birth) {
     if (!birth) return '일반';
-    const birthYear = new Date(birth).getFullYear();
-    if (isNaN(birthYear)) return '일반';
-    const age = new Date().getFullYear() - birthYear + 1;
+    const age = this.getAge(birth);
+    if (age === null) return '일반';
     if (age >= 8 && age <= 13) return '초등';
     if (age >= 14 && age <= 16) return '중등';
     if (age >= 17 && age <= 19) return '고등';
@@ -1217,6 +1223,7 @@ const Service = {
       let displayName = rawName;
       let groupCount = '';
       let ageGroup = '일반';
+      let age = null, gender = '';
 
       if (isGroup) {
         const m = note.match(/\d+명/);
@@ -1226,6 +1233,7 @@ const Service = {
       } else {
         const mem = memberMap[cleanP];
         if (mem && mem.birthdate) ageGroup = Util.getAgeGroup(mem.birthdate);
+        if (mem) { age = Util.getAge(mem.birthdate); gender = mem.gender || ''; }
       }
 
       users.push({
@@ -1236,7 +1244,7 @@ const Service = {
         facility: myReserves.length > 0
           ? myReserves.map(r => r.detail && r.detail !== '-' ? `${r.facility} ${r.detail}` : r.facility).join(', ')
           : '휴카페',
-        ageGroup, groupCount, isGroup
+        ageGroup, groupCount, isGroup, age, gender
       });
     }
     return users;

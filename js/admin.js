@@ -157,6 +157,7 @@ function renderUsers(users) {
             <i class="${u.isGroup ? 'fas fa-users' : 'fas fa-user-circle'}" style="color:${isAdminCard ? '#FF9800' : (u.isGroup ? 'var(--accent-purple)' : 'var(--primary)')};"></i>
             ${escapeHtml(u.name)} ${groupBadge}
             <span class="age-chip age-${u.ageGroup}">${u.ageGroup}</span>
+            ${memTagHtml(u.age, u.gender)}
             ${adminBadgeHtml}
           </div>
           ${exitBtnHtml}
@@ -171,6 +172,36 @@ function renderUsers(users) {
   }).join('');
 
   updateSelectedCount();
+}
+
+// ===== ★ 수정요청 #5: 입장자·이용자·대기자 나이/성별 표시 =====
+const memberInfoCache = {}; // 전화번호 → { age, gender } (회원 정보는 거의 안 바뀌므로 화면이 열려 있는 동안 재사용)
+
+function memTagHtml(age, gender) {
+  const parts = [];
+  if (age) parts.push(`<span class="mem-age">${age}세</span>`);
+  if (gender === '남' || gender === '여') parts.push(`<span class="mem-gender g-${gender}">${gender}</span>`);
+  return parts.length ? `<span class="mem-tag">${parts.join('')}</span>` : '';
+}
+
+function memTagByPhone(phone) {
+  const info = memberInfoCache[Util.cleanPhone(phone || '')];
+  return info ? memTagHtml(info.age, info.gender) : '';
+}
+
+async function primeMemberInfo(phones) {
+  try {
+    const need = [...new Set((phones || []).map(p => Util.cleanPhone(p || ''))
+      .filter(p => p && p !== AdminAuth.ADMIN_PHONE && !(p in memberInfoCache)))];
+    if (need.length === 0) return;
+    const rows = await Service._batchGetMembers(need);
+    const byPhone = {};
+    rows.forEach(m => { byPhone[Util.cleanPhone(m.phone)] = m; });
+    need.forEach(p => {
+      const m = byPhone[p];
+      memberInfoCache[p] = m ? { age: Util.getAge(m.birthdate), gender: m.gender || '' } : { age: null, gender: '' };
+    });
+  } catch (e) { console.warn('회원 나이/성별 조회 실패 (표시만 생략):', e.message); }
 }
 
 function escapeHtml(str) {
@@ -343,6 +374,7 @@ async function loadWaitlists() {
     const keys = Object.keys(grouped);
     if (keys.length === 0) { panel.style.display = 'none'; return; }
     panel.style.display = 'block';
+    await primeMemberInfo(keys.flatMap(k => grouped[k].map(w => w.phone)));
     const nowMs = Date.now();
     content.innerHTML = keys.map(key => {
       const items = grouped[key];
@@ -363,7 +395,7 @@ async function loadWaitlists() {
             <button class="admin-action-btn exit-fac" onclick="cancelWaitEntry('${w.id}')"><i class="fas fa-times"></i> 취소</button>`;
           return `<div class="waitlist-item ${w.status === 'called' ? 'called' : ''}">
             <span class="waitlist-num">${i + 1}</span>
-            <div class="waitlist-info"><span class="waitlist-name">${escapeHtml(w.name)}</span><span class="waitlist-phone">${Util.formatPhone(w.phone)}</span>${waitTimeHtml}</div>
+            <div class="waitlist-info"><span class="waitlist-name">${escapeHtml(w.name)}</span>${memTagByPhone(w.phone)}<span class="waitlist-phone">${Util.formatPhone(w.phone)}</span>${waitTimeHtml}</div>
             ${statusBadge}<div class="waitlist-actions">${actionBtns}</div></div>`;
         }).join('')}</div></div>`;
     }).join('');
@@ -922,6 +954,14 @@ async function loadFacilityStatus() {
 
   try {
     const board = await Service.getFacilityBoard();
+    // ★ 수정요청 #5: 이용자/대기자 나이·성별을 한 번에 조회 (이미 조회한 번호는 재사용)
+    const boardPhones = [];
+    Object.values(board).forEach(fb => {
+      fb.extraReserves.forEach(r => boardPhones.push(r.phone));
+      fb.extraWaits.forEach(w => boardPhones.push(w.phone));
+      fb.subs.forEach(sb => { sb.reserves.forEach(r => boardPhones.push(r.phone)); sb.waits.forEach(w => boardPhones.push(w.phone)); });
+    });
+    await primeMemberInfo(boardPhones);
     const remainTag = (r) => {
       const tLimit = parseInt(r.time_limit, 10) || 0;
       const elapsed = r.entry_time ? Util.getElapsedMinutes(r.entry_time) : 0;
@@ -934,7 +974,7 @@ async function loadFacilityStatus() {
     const userRow = (r, facName) => `
       <div class="room-user">
         <div class="room-user-main">
-          <span class="room-user-name">${escapeHtml(r.name || '이용자')}</span>
+          <span class="room-user-name">${escapeHtml(r.name || '이용자')}</span>${memTagByPhone(r.phone)}
           ${remainTag(r)}
         </div>
         <div class="room-user-sub"><i class="far fa-clock"></i> ${(r.entry_time || '').substring(0, 5)} 시작 · 제한 ${parseInt(r.time_limit, 10) || 0}분</div>
@@ -946,7 +986,7 @@ async function loadFacilityStatus() {
     const waitRow = (w) => `
       <div class="room-wait-item">
         <span class="room-wait-num">${w.position}</span>
-        <span class="room-wait-name">${escapeHtml(w.name)}</span>
+        <span class="room-wait-name">${escapeHtml(w.name)}</span>${memTagByPhone(w.phone)}
         <span class="room-wait-elapsed" title="대기한 시간"><i class="fas fa-hourglass-half"></i> ${w.waitedMin > 0 ? w.waitedMin + '분' : '방금'}</span>
         <span class="room-wait-est" title="예상 대기시간">⏱ 약 ${w.estMin}분</span>
         <span class="room-wait-actions">
@@ -965,7 +1005,7 @@ async function loadFacilityStatus() {
         const list = fb.extraReserves;
         const body = list.length > 0
           ? list.map(r => `<div class="fac-st-sub used">
-              <span class="fac-st-sub-user">${escapeHtml(r.name || '이용자')}</span>
+              <span class="fac-st-sub-user">${escapeHtml(r.name || '이용자')}${memTagByPhone(r.phone)}</span>
               <span class="fac-st-time ok">${r.entry_time ? Util.getElapsedMinutes(r.entry_time) : 0}분</span>
               <button class="fac-st-extend-btn" onclick="extendTime('${r.id}', '${escapeHtml(facName)}')" title="시간 ±"><i class="fas fa-clock"></i></button>
               <button class="fac-st-exit-btn" onclick="exitSingleFacility('${r.id}', '${escapeHtml(facName)}')"><i class="fas fa-stop-circle"></i></button>
@@ -1203,7 +1243,8 @@ async function loadAdminReserves() {
     const isWeekend = dayOfWeek === 6;
     const isSunMon = dayOfWeek === 0 || dayOfWeek === 1;
     // ★ v14: 관리자는 휴관일·운영시간 무관 → 모든 요일 10-20시 시간표 표시
-    const endHour = 20;
+    // ★ 수정요청 #6-1: 토요일은 18:00~19:00, 19:00~20:00 시간대를 자동 표시하지 않음 (18시까지)
+    const endHour = isWeekend ? 18 : 20;
     const currentHour = kst.getHours();
 
     // 시간대 슬롯 생성
