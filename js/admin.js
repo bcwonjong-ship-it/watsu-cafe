@@ -1032,20 +1032,16 @@ async function loadFacilityStatus() {
 
       const roomsHtml = fb.subs.map(sb => {
         const used = !!sb.reserve;
-        // ★ 수정요청 #4: 짝 방(노랑방↔초록방)이 사용 중이라 못 쓰는 방
-        const blocked = !used && !!sb.blockedBy;
         const usersHtml = used
           ? sb.reserves.map(r => userRow(r, facName)).join('')
-          : (blocked
-            ? `<div class="room-blocked">${escapeHtml(sb.blockedBy)} 이용 중 · 함께 사용 불가${sb.blockedRemain > 0 ? ` (약 ${sb.blockedRemain}분 후)` : ''}</div>`
-            : '<div class="room-empty">비어있음 · 바로 이용 가능</div>');
+          : '<div class="room-empty">비어있음 · 바로 이용 가능</div>';
         const waitsHtml = sb.waits.length > 0
           ? sb.waits.map(waitRow).join('')
           : '<div class="room-wait-none">대기자 없음</div>';
-        return `<div class="room-cell ${used ? 'used' : (blocked ? 'blocked' : 'free')} ${fastestName === sb.name ? 'fastest' : ''}">
+        return `<div class="room-cell ${used ? 'used' : 'free'} ${fastestName === sb.name ? 'fastest' : ''}">
           <div class="room-cell-head">
             <span class="room-cell-name">${escapeHtml(sb.name)}</span>
-            <span class="room-cell-state">${used ? '이용중' : (blocked ? '사용 불가' : '비어있음')}</span>
+            <span class="room-cell-state">${used ? '이용중' : '비어있음'}</span>
           </div>
           ${fastestName === sb.name ? '<div class="room-fastest-tag">⚡ 가장 빨리 이용 가능</div>' : ''}
           ${usersHtml}
@@ -1709,6 +1705,8 @@ async function openManualDayInput() {
 // ===== ★ 수정 요청 (관리자 → Claude에게 전달할 메모/코드) =====
 // 서버(RPC)는 관리자 비밀번호가 맞을 때만 읽기/쓰기를 허용. 저장된 코드는 화면에 텍스트로만 보여주고 절대 실행하지 않음.
 const REQ_MAX_CODE_BYTES = 200 * 1024;
+const REQ_ROUTINE_URL = 'https://claude.ai/code/routines/trig_01S19XDvEgQumCTJca3UMTpY'; // 긴급 요청을 바로 반영할 때 여는 예약 작업 페이지 (Run now)
+const REQ_URGENT_PREFIX = '[긴급] ';
 let reqCache = [];
 
 function reqPw() { return sessionStorage.getItem('req_pw') || sessionStorage.getItem('export_pw') || ''; }
@@ -1762,6 +1760,8 @@ async function loadRequests() {
   }
 }
 
+function isUrgentReq(r) { return String(r.title || '').startsWith(REQ_URGENT_PREFIX); }
+
 function fmtReqDate(ms) {
   const d = new Date(Number(ms));
   return isNaN(d) ? '-' : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1787,10 +1787,10 @@ function renderRequests() {
       <article class="req-item status-${escapeHtml(r.status)}">
         <header>
           <span class="req-badge st-${escapeHtml(r.status)}">${escapeHtml(r.status)}</span>
-          <span class="req-badge pr-${escapeHtml(r.priority)}">${escapeHtml(r.priority)}</span>
+          ${isUrgentReq(r) ? '<span class="req-badge pr-긴급">🚨 긴급</span>' : `<span class="req-badge pr-${escapeHtml(r.priority)}">${escapeHtml(r.priority)}</span>`}
           <span class="req-date">${fmtReqDate(r.created_at)}</span>
         </header>
-        <h4>${escapeHtml(r.title)}</h4>
+        <h4>${escapeHtml(isUrgentReq(r) ? r.title.slice(REQ_URGENT_PREFIX.length) : r.title)}</h4>
         ${r.body ? `<p class="req-body">${escapeHtml(r.body)}</p>` : ''}
         ${code}
         ${resp}
@@ -1839,9 +1839,13 @@ function onReqFile(input) {
 }
 
 async function submitRequest() {
-  const title = document.getElementById('req-title').value.trim();
+  const typedTitle = document.getElementById('req-title').value.trim();
   const body = document.getElementById('req-body').value.trim();
-  const priority = document.getElementById('req-priority').value;
+  const priorityRaw = document.getElementById('req-priority').value;
+  // 긴급은 별도 중요도 값 대신 제목 앞 "[긴급] " 표시 + 중요도 '높음'으로 저장 (DB 구조 변경 없이 사용)
+  const urgent = priorityRaw === '긴급';
+  const priority = urgent ? '높음' : priorityRaw;
+  const title = typedTitle ? (urgent ? REQ_URGENT_PREFIX : '') + typedTitle : '';
   const code = document.getElementById('req-code').value;
   const fileInput = document.getElementById('req-file');
   const codeName = code ? ((fileInput.files[0] && fileInput.files[0].name) || '붙여넣은 코드') : '';
@@ -1858,7 +1862,17 @@ async function submitRequest() {
     fileInput.value = '';
     document.getElementById('req-code-name').textContent = '';
     document.getElementById('req-priority').value = '보통';
-    await Swal.fire({ title: '등록 완료', text: 'Claude에게 "수정요청 확인해줘"라고 말하면 반영합니다.', icon: 'success', timer: 1800, showConfirmButton: false });
+    if (urgent) {
+      const r = await Swal.fire({
+        title: '🚨 긴급 요청이 등록되었습니다',
+        html: '<p>지금 바로 반영하려면 <b>"바로 반영 시작"</b>을 누르세요.<br>열린 페이지에서 <b>Run now</b>(지금 실행) 버튼을 누르면 몇 분 안에 반영됩니다.</p>'
+            + '<p style="font-size:0.85rem;color:#6B7280;">지금 누르지 않으면 내일 아침 8시경 자동으로 반영됩니다.</p>',
+        icon: 'success', showCancelButton: true, confirmButtonText: '바로 반영 시작', cancelButtonText: '나중에', confirmButtonColor: '#DC2626'
+      });
+      if (r.isConfirmed) window.open(REQ_ROUTINE_URL, '_blank', 'noopener');
+    } else {
+      await Swal.fire({ title: '등록 완료', text: '내일 아침 8시경 자동으로 반영됩니다.', icon: 'success', timer: 1800, showConfirmButton: false });
+    }
     loadRequests();
   } catch (e) {
     Util.showLoading(false);

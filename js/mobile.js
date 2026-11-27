@@ -344,15 +344,11 @@ async function mShowSubMenu(title, subs) {
     subs.forEach(s => {
       const full = `${title} ${s}`;
       const sb = facBoard ? facBoard.subs.find(x => x.name === s) : null;
-      const isOwnUsed = sb ? !!sb.reserve : occupied.includes(full);
-      // ★ 수정요청 #4: 붙어 있는 방(노랑방↔초록방)은 짝 방이 사용 중이면 이 방도 사용 불가
-      const partnerRoom = FacilityConfig.getExclusivePartner(title, s);
-      const blockedBy = (!isOwnUsed && partnerRoom && (sb ? !!sb.blockedBy : occupied.includes(`${title} ${partnerRoom}`))) ? partnerRoom : '';
-      const isOccupied = isOwnUsed || !!blockedBy;
+      const isOccupied = sb ? !!sb.reserve : occupied.includes(full);
       const waitCount = sb ? sb.waits.length : (waitCounts[full] || 0);
       const nextQueue = sb ? sb.nextQueue : waitCount + 1;
       const nextEst = sb ? sb.nextEstimate : 0;
-      const remain = sb ? (blockedBy ? (sb.blockedRemain || 0) : sb.remain) : 0;
+      const remain = sb ? sb.remain : 0;
       const btn = document.createElement('button');
       btn.className = 'm-facility-btn' + (isOccupied ? ' occupied-visual' : '');
 
@@ -360,7 +356,7 @@ async function mShowSubMenu(title, subs) {
         btn.innerHTML = `
           <span class="m-fac-icon">🔒</span>
           <span class="m-fac-name">${s}</span>
-          <span class="m-tag-occupied">${blockedBy ? `${blockedBy} 사용 중 · 함께 사용 불가` : `사용 중${remain > 0 ? ` · ${remain}분` : ''}`}</span>
+          <span class="m-tag-occupied">사용 중${remain > 0 ? ` · ${remain}분` : ''}</span>
           <span class="m-tag-wait">대기 ${waitCount}명</span>
           <span class="m-room-next">등록 시 ${nextQueue}번 · 약 ${nextEst}분</span>
         `;
@@ -368,12 +364,12 @@ async function mShowSubMenu(title, subs) {
           const estHtml = `<div class="wait-preview">
               <p class="wait-preview-num">지금 등록하면 <b>대기 ${nextQueue}번</b></p>
               <p class="wait-preview-time">⏱ 예상 대기시간 <b>약 ${nextEst}분</b></p>
-              <p class="wait-preview-detail">${blockedBy ? `${blockedBy} 이용자 남은시간` : '현재 이용자 남은시간'} 약 ${remain}분${waitCount > 0 ? ` · 앞 대기자 ${waitCount}명` : ''}</p>
+              <p class="wait-preview-detail">현재 이용자 남은시간 약 ${remain}분${waitCount > 0 ? ` · 앞 대기자 ${waitCount}명` : ''}</p>
             </div>`;
 
           const r = await Swal.fire({
-            title: blockedBy ? `${s}은(는) 지금 쓸 수 없어요` : `${s} 사용 중`,
-            html: `${blockedBy ? `<p style="margin:0 0 8px;color:#B45309;font-weight:700;">${blockedBy}이(가) 사용 중이라 함께 사용할 수 없습니다.</p>` : ''}${estHtml}대기 등록하시겠습니까?`,
+            title: `${s} 사용 중`,
+            html: `${estHtml}대기 등록하시겠습니까?`,
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: '⏳ 대기 등록',

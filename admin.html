@@ -9,7 +9,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="css/style.css?v=20261125a">
+  <link rel="stylesheet" href="css/style.css?v=20261127a">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body class="admin-body">
@@ -240,7 +240,8 @@
     <div class="modal-content req-modal-wide">
       <button class="modal-close" onclick="closeRequests()">&times;</button>
       <h2 class="modal-title">📝 수정 요청</h2>
-      <p class="req-hint">고치거나 추가하고 싶은 내용을 적어두세요. Claude에게 "수정요청 확인해줘"라고 하면 여기 적힌 내용과 첨부 코드를 읽고 반영합니다.</p>
+      <p class="req-hint">고치거나 추가하고 싶은 내용을 적어두세요. 매일 아침 8시경 자동으로 읽고 반영합니다.<br>급한 건 중요도를 <b>🚨 긴급</b>으로 등록한 뒤 <b>지금 바로 반영</b>을 누르세요.</p>
+      <a class="req-run-link" href="https://claude.ai/code/routines/trig_01S19XDvEgQumCTJca3UMTpY" target="_blank" rel="noopener"><i class="fas fa-bolt"></i> 지금 바로 반영하기 (예약 작업 열기 → Run now)</a>
 
       <div class="req-form">
         <div class="form-group">
@@ -255,7 +256,7 @@
           <div class="form-group">
             <label class="form-label" for="req-priority">중요도</label>
             <select id="req-priority" class="form-input">
-              <option>낮음</option><option selected>보통</option><option>높음</option>
+              <option>낮음</option><option selected>보통</option><option>높음</option><option value="긴급">🚨 긴급 (바로 반영)</option>
             </select>
           </div>
           <div class="form-group">
@@ -278,8 +279,8 @@
     </div>
   </div>
 
-  <script src="js/api.js?v=20261125a"></script>
-  <script src="js/gs-sync.js?v=20261125a"></script>
-  <script src="js/admin.js?v=20261125a"></script>
+  <script src="js/api.js?v=20261127a"></script>
+  <script src="js/gs-sync.js?v=20261127a"></script>
+  <script src="js/admin.js?v=20261127a"></script>
 </body>
 </html>

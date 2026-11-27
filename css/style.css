@@ -3065,7 +3065,8 @@ body {
 .room-wait-item { flex-wrap: wrap; row-gap: 3px; }
 .room-wait-name { flex: 1 1 70px; }
 
-/* #4 짝 방(노랑방↔초록방) 때문에 못 쓰는 방 */
-.room-cell.blocked { border-color: #FDBA74; border-style: dashed; background: #FFF7ED; }
-.room-cell.blocked .room-cell-state { background: #FFEDD5; color: #C2410C; }
-.room-blocked { font-size: 0.82rem; font-weight: 800; color: #C2410C; text-align: center; padding: 10px 0; }
+/* 수정 요청 — 긴급 */
+.req-badge.pr-긴급 { background: #FEE2E2; color: #B91C1C; }
+.req-item.status-대기:has(.pr-긴급) { border-color: #FCA5A5; background: #FFF7F7; }
+.req-run-link { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FCA5A5; color: #B91C1C; font-size: 0.88rem; font-weight: 800; text-decoration: none; }
+.req-run-link:hover { background: #FEE2E2; }
