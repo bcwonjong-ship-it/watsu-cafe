@@ -542,7 +542,6 @@ async function showSubMenu(title, subs) {
           <span class="label">${escapeHtml(s)}</span>
           <span class="tag-occupied">사용 중${remain > 0 ? ` · ${remain}분 남음` : ''}</span>
           <span class="room-wait-info">
-            <span class="room-wait-count">대기 ${waitCount}명</span>
             <span class="room-wait-next">지금 대기 시 <b>${nextQueue}번</b> · 약 <b>${nextEst}분</b></span>
           </span>
           ${isFastest ? '<span class="room-fastest-tag">⚡ 가장 빨리 이용 가능</span>' : ''}
@@ -566,7 +565,6 @@ async function showSubMenu(title, subs) {
             html: `<div class="wait-preview">
                 <p class="wait-preview-num">지금 등록하면 <b>대기 ${nextQueue}번</b></p>
                 <p class="wait-preview-time">⏱ 예상 대기시간 <b>약 ${nextEst}분</b></p>
-                <p class="wait-preview-detail">현재 이용자 남은시간 약 ${remain}분${waitCount > 0 ? ` · 앞 대기자 ${waitCount}명 (1인당 ${facBoard ? facBoard.baseTime : FacilityConfig.getTimeLimit(title)}분)` : ''}</p>
               </div><p>대기 등록하시겠습니까?</p>`,
             icon: 'question',
             showCancelButton: true,
