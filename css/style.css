@@ -3070,3 +3070,7 @@ body {
 .req-item.status-대기:has(.pr-긴급) { border-color: #FCA5A5; background: #FFF7F7; }
 .req-run-link { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FCA5A5; color: #B91C1C; font-size: 0.88rem; font-weight: 800; text-decoration: none; }
 .req-run-link:hover { background: #FEE2E2; }
+
+/* 수정 요청 — ChatGPT로 반영 */
+.req-run-link.req-run-gpt { width: 100%; background: #ECFDF5; border-color: #6EE7B7; color: #047857; cursor: pointer; font-family: inherit; }
+.req-run-link.req-run-gpt:hover { background: #D1FAE5; }
