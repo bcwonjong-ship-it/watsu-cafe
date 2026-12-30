@@ -233,17 +233,29 @@ const FacilityConfig = {
 
 // ===== 관리자 계정 설정 =====
 const AdminAuth = {
-  // 관리자 아이디/비밀번호 (필요시 변경)
+  // 관리자 아이디. ★ 비밀번호는 코드에 적지 않습니다 — 서버(Supabase 함수)가 확인합니다.
   ADMIN_ID: 'admin',
-  ADMIN_PW: 'admin1388!',
   // 관리자 전용 가상 전화번호 (실적 카운트 제외용)
   ADMIN_PHONE: '00000000000',
   ADMIN_NAME: '관리자',
 
   _isLoggedIn: false,
 
-  login(id, pw) {
-    if (id === this.ADMIN_ID && pw === this.ADMIN_PW) {
+  // 비밀번호를 서버에 확인. 맞으면 '', 아니면 안내 문구를 돌려줌
+  async checkPassword(pw) {
+    if (!pw) return '비밀번호를 입력해주세요';
+    try {
+      await API.rpc('admin_list_requests', { p_password: pw });
+      return '';
+    } catch (e) {
+      if (e.status === 401 || e.status === 403) return '비밀번호가 올바르지 않습니다';
+      return '서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요';
+    }
+  },
+
+  // ★ checkPassword()로 확인한 뒤에만 호출
+  login(id) {
+    if (id === this.ADMIN_ID) {
       this._isLoggedIn = true;
       sessionStorage.setItem('admin_logged_in', 'true');
       return true;

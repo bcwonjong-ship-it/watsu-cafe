@@ -106,12 +106,16 @@ async function submitSearch() {
       confirmButtonText: '로그인',
       cancelButtonText: '취소',
       confirmButtonColor: '#9B87F5',
-      inputAttributes: { autocomplete: 'off' }
+      inputAttributes: { autocomplete: 'off' },
+      showLoaderOnConfirm: true,
+      preConfirm: async (val) => {
+        const msg = await AdminAuth.checkPassword(val);
+        if (msg) { Swal.showValidationMessage(msg); return false; }
+        return val;
+      }
     });
     if (!pw) return;
-    if (!AdminAuth.login(AdminAuth.ADMIN_ID, pw)) {
-      return Swal.fire({ title: '로그인 실패', text: '비밀번호가 올바르지 않습니다.', icon: 'error' });
-    }
+    AdminAuth.login(AdminAuth.ADMIN_ID);
     AdminAuth.markVerified(pw); // ★ v14: 이용자관리/현황판 재인증 생략
     // 관리자 입장 처리 (실적 미카운트)
     Util.showLoading(true);
@@ -912,12 +916,15 @@ async function authAndGo(url) {
     confirmButtonText: '확인',
     cancelButtonText: '취소',
     confirmButtonColor: '#9B87F5',
-    inputAttributes: { autocomplete: 'off' }
+    inputAttributes: { autocomplete: 'off' },
+    showLoaderOnConfirm: true,
+    preConfirm: async (val) => {
+      const msg = await AdminAuth.checkPassword(val);
+      if (msg) { Swal.showValidationMessage(msg); return false; }
+      return val;
+    }
   });
   if (!pw) return;
-  if (pw !== AdminAuth.ADMIN_PW) {
-    return Swal.fire({ title: '인증 실패', text: '인증번호가 올바르지 않습니다.', icon: 'error' });
-  }
   AdminAuth.markVerified(pw);
   window.location.href = url;
 }

@@ -10,7 +10,6 @@ let currentFilter = 'all';
 let editGender = '';
 let searchDebounceTimer = null;
 let isAuthenticated = false;
-const ADMIN_PIN = 'admin1388!';
 
 // ===== 초기화 =====
 document.addEventListener('DOMContentLoaded', () => {
@@ -18,8 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ===== 비밀번호 인증 =====
-// ★ v13: 비밀번호는 이제 서버(Postgres 함수)에서도 다시 검증됨.
-// 여기서의 확인은 빠른 UX 피드백용이고, 실제 데이터 접근 차단은 서버 쪽에서 이루어짐.
+// ★ 비밀번호는 코드에 없고 서버(Postgres 함수)에서만 확인함.
 function checkAuth() {
   // 세션 중 인증 유지 (sessionStorage) — 비밀번호 자체를 저장해 매 요청마다 서버에 함께 전달
   const savedPw = sessionStorage.getItem('members_pw');
@@ -48,9 +46,11 @@ function showAuthPrompt() {
     allowEscapeKey: false,
     showCancelButton: true,
     cancelButtonText: '돌아가기',
-    preConfirm: (val) => {
-      if (val !== ADMIN_PIN) {
-        Swal.showValidationMessage('비밀번호가 올바르지 않습니다');
+    showLoaderOnConfirm: true,
+    preConfirm: async (val) => {
+      const msg = await AdminAuth.checkPassword(val);
+      if (msg) {
+        Swal.showValidationMessage(msg);
         return false;
       }
       return val; // ★ v13: 실제 비밀번호 문자열을 반환해야 서버 RPC에 전달 가능

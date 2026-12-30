@@ -12,7 +12,6 @@
 let alertedReservations = new Set();
 let isSelectMode = false;
 let selectedPhones = new Set();
-const ADMIN_PIN = 'admin1388!';
 
 // 30초마다 갱신
 window.addEventListener('DOMContentLoaded', () => {
@@ -894,8 +893,10 @@ async function openExportWithAuth() {
     inputAttributes: { autocomplete: 'off', inputmode: 'numeric', maxlength: '10' },
     confirmButtonText: '확인', cancelButtonText: '취소', confirmButtonColor: '#4F7BF7',
     showCancelButton: true,
-    preConfirm: (val) => {
-      if (val !== ADMIN_PIN) { Swal.showValidationMessage('비밀번호가 올바르지 않습니다'); return false; }
+    showLoaderOnConfirm: true,
+    preConfirm: async (val) => {
+      const msg = await AdminAuth.checkPassword(val);
+      if (msg) { Swal.showValidationMessage(msg); return false; }
       return val; // ★ v13: 실제 비밀번호 문자열을 반환해야 서버 RPC에 전달 가능
     }
   });

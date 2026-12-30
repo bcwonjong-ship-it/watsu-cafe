@@ -52,7 +52,7 @@ npx http-server . -p 8123 -c-1                                                # 
 
 사용자가 관리자 화면에 적어 둔 수정 요청을 대신 처리하라는 지시를 받았을 때만 합니다.
 
-- 요청은 Supabase의 `change_requests` 테이블에 있고, 아래 두 함수로만 읽고 바꿉니다. 주소와 공개 키는 `js/api.js` 상단, 관리자 비밀번호는 같은 파일의 `AdminAuth.ADMIN_PW`에 있습니다. 값은 어디에도 출력하지 마세요.
+- 요청은 Supabase의 `change_requests` 테이블에 있고, 아래 두 함수로만 읽고 바꿉니다. 주소와 공개 키는 `js/api.js` 상단, 관리자 비밀번호는 **저장소에 없습니다.** 담당자가 따로 알려 준 값을 환경변수 `WATSU_ADMIN_PW` 또는 사용자 폴더의 `.watsu_admin_pw` 파일(저장소 밖)에서 읽으세요. 없으면 요청 처리를 멈추고 사람에게 알려 주세요. 값은 어디에도 출력하거나 커밋하지 마세요.
   - `admin_list_requests(p_password)` : 요청 목록 (`id, title, body, priority, status, code_name, code, response, created_at`)
   - `admin_set_request_status(p_password, p_id, p_status, p_response)` : 상태를 `진행중`, `완료`, `보류` 중 하나로 바꾸고 처리 메모를 남깁니다.
 - 처리할 것은 상태가 `대기`인 요청입니다. 제목이 `[긴급]`으로 시작하면 가장 먼저 처리합니다.

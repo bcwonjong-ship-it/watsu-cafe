@@ -1,3 +1,4 @@
+-- 주의: 실행하기 전에 '여기에_관리자_비밀번호' 를 실제 비밀번호로 바꾸세요. 저장소에는 올리지 마세요.
 -- ============================================================
 -- 오정센터 청소년카페 — members 테이블 접근 잠금 마이그레이션
 -- Supabase 대시보드 → SQL Editor 에서 전체 실행
@@ -8,7 +9,7 @@
 --   - 관리자(members.html): 비밀번호를 맞춰야만 전체 조회/검색/수정/삭제 가능
 --     (비밀번호 확인이 브라우저가 아니라 이 서버 함수 안에서 이루어짐)
 --
--- ⚠️ 관리자 비밀번호를 바꾸고 싶으면 아래 'admin1388!' 부분을
+-- ⚠️ 관리자 비밀번호를 바꾸고 싶으면 아래 '여기에_관리자_비밀번호' 부분을
 --    전부 새 비밀번호로 바꾼 뒤 실행하세요 (현재 화면 비밀번호와 동일하게 맞춰둠).
 -- ============================================================
 
@@ -65,7 +66,7 @@ CREATE OR REPLACE FUNCTION public.admin_list_members(p_password text, p_limit in
 RETURNS SETOF members
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   RETURN QUERY SELECT * FROM members ORDER BY registered_at DESC, id DESC LIMIT p_limit OFFSET p_offset;
@@ -81,7 +82,7 @@ CREATE OR REPLACE FUNCTION public.admin_update_member(
 RETURNS SETOF members
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   RETURN QUERY
@@ -97,7 +98,7 @@ CREATE OR REPLACE FUNCTION public.admin_delete_member(p_password text, p_id bigi
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   DELETE FROM members WHERE id = p_id;

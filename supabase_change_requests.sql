@@ -1,3 +1,4 @@
+-- 주의: 실행하기 전에 '여기에_관리자_비밀번호' 를 실제 비밀번호로 바꾸세요. 저장소에는 올리지 마세요.
 -- 관리자 "수정 요청" 기능용 테이블 + RPC 함수
 -- 실행: Supabase SQL Editor 또는 psql. 여러 번 실행해도 안전(IF NOT EXISTS / CREATE OR REPLACE).
 
@@ -23,7 +24,7 @@ CREATE OR REPLACE FUNCTION public.admin_add_request(
 ) RETURNS SETOF public.change_requests
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   IF coalesce(btrim(p_title), '') = '' THEN
@@ -46,7 +47,7 @@ CREATE OR REPLACE FUNCTION public.admin_list_requests(p_password text)
 RETURNS SETOF public.change_requests
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   RETURN QUERY SELECT * FROM change_requests ORDER BY created_at DESC, id DESC;
@@ -58,7 +59,7 @@ CREATE OR REPLACE FUNCTION public.admin_set_request_status(
 ) RETURNS SETOF public.change_requests
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   IF p_status NOT IN ('대기','진행중','완료','보류') THEN
@@ -78,7 +79,7 @@ CREATE OR REPLACE FUNCTION public.admin_delete_request(p_password text, p_id big
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  IF p_password IS DISTINCT FROM 'admin1388!' THEN
+  IF p_password IS DISTINCT FROM '여기에_관리자_비밀번호' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = '28000';
   END IF;
   DELETE FROM change_requests WHERE id = p_id;
