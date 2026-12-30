@@ -362,12 +362,6 @@ async function buildFacilityGrid() {
   if (!grid) return;
   grid.innerHTML = '<div class="grid-loading"><i class="fas fa-spinner fa-spin"></i> 불러오는 중...</div>';
 
-  // 대기 인원수 가져오기
-  let waitCounts = {};
-  try {
-    waitCounts = await Service.getWaitlistCounts();
-  } catch (e) { /* ignore */ }
-
   grid.innerHTML = '';
   const facs = FacilityConfig.facilities;
   for (const [name, config] of Object.entries(facs)) {
@@ -380,12 +374,7 @@ async function buildFacilityGrid() {
     // ★ 관리자 전용 시설 표시 강조
     const adminBadge = config.adminOnly ? '<span style="font-size:0.65rem;color:#9B87F5;font-weight:700;">🔐 관리자</span>' : '';
 
-    // ★ 대기 인원수 표시
-    const facWaitKey = `__fac__${name}`;
-    const waitCount = waitCounts[facWaitKey] || 0;
-    const waitBadge = waitCount > 0 ? `<span class="wait-count-badge">대기 ${waitCount}명</span>` : '';
-
-    btn.innerHTML = `<span class="emoji">${config.icon}</span><span class="label">${name}</span>${adminBadge}${waitBadge}`;
+    btn.innerHTML = `<span class="emoji">${config.icon}</span><span class="label">${name}</span>${adminBadge}`;
 
     if (config.subs === 'timeslot') {
       btn.onclick = () => showAdminTimeMenu(name);
@@ -477,15 +466,12 @@ async function doWait(facility, detail = '') {
       return Swal.fire({ title: '알림', text: res.message, icon: 'warning', confirmButtonColor: '#4F7BF7' });
     }
 
-    // ★ v14: 대기 번호 + 예상 대기시간 안내
-    const estLine = res.estimateMin > 0
-      ? `<p style="margin:6px 0 0;font-size:1rem;color:#7C3AED;font-weight:700;">⏱ 예상 대기시간 약 ${res.estimateMin}분</p>`
-      : '<p style="margin:6px 0 0;font-size:0.95rem;color:#059669;font-weight:700;">곧 이용 가능합니다</p>';
+    // ★ 대기 화면에는 대기 순번과 예상 대기시간만 표시
+    const estimateMin = Math.max(0, Number(res.estimateMin) || 0);
     await Swal.fire({
-      title: '대기 등록 완료! ⏳',
-      html: `<p style="margin:0;"><b>${escapeHtml(facility)} ${escapeHtml(detail || '')}</b></p>
-        <p style="margin:10px 0 0;font-size:1.5rem;font-weight:900;color:#4F7BF7;">대기 ${res.queueNumber}번</p>${estLine}
-        <p style="margin:10px 0 0;font-size:0.8rem;color:#9CA3AF;">앞 순서 이용이 끝나면 자동으로 이용이 시작됩니다</p>`,
+      title: '대기 등록 완료',
+      html: `<p style="margin:10px 0 0;font-size:1.5rem;font-weight:900;color:#4F7BF7;">대기 ${res.queueNumber}번</p>
+        <p style="margin:6px 0 0;font-size:1rem;color:#7C3AED;font-weight:700;">⏱ 예상 대기시간 ${estimateMin}분</p>`,
       icon: 'success',
       confirmButtonColor: '#9B87F5',
       timer: 4000,
@@ -589,12 +575,10 @@ async function showSubMenu(title, subs) {
           ? () => doReserve(title, s)
           : () => Swal.fire({ title: '알림', text: '현재 사용 중인 공간입니다.', icon: 'info' });
       } else {
-        const waitBadge = waitCount > 0 ? `<span class="wait-count-badge-sm">대기 ${waitCount}명</span>` : '';
         btn.innerHTML = `
           <span class="emoji">✨</span>
           <span class="label">${escapeHtml(s)}</span>
           <span class="room-free-tag">바로 이용 가능</span>
-          ${waitBadge}
         `;
         btn.onclick = () => doReserve(title, s);
       }
